@@ -1,73 +1,57 @@
 // 📄 src/components/shared/AssistantAvatar.tsx
-// Avatar ilustrado da assistente virtual (SVG inline, sem pedido de rede).
-// É um desenho de propósito: o atendimento é automático e uma foto de
-// pessoa real daria a entender o contrário.
+// Ícone da assistente virtual (SVG inline, sem pedido de rede).
+// Abstrato de propósito: headset + brilho de IA, sem personagem, para deixar
+// claro que o atendimento é automático. O fundo verde-água ocupa o quadrado
+// todo, por isso cobre o círculo do contentor (bg-brand-100) por completo.
+
+import { useId } from 'react';
 
 export default function AssistantAvatar({
   className,
 }: {
   className?: string;
 }) {
+  // id único por instância: o avatar aparece várias vezes na mesma página
+  const gradientId = `assistant-bg-${useId().replace(/:/g, '')}`;
+
   return (
     <svg
-      viewBox='0 0 64 64'
+      viewBox='0 0 512 512'
       className={className}
       aria-hidden='true'
       focusable='false'
     >
-      {/* Cabelo (atrás) */}
+      <defs>
+        <linearGradient id={gradientId} x1='0' y1='0' x2='1' y2='1'>
+          <stop offset='0' stopColor='#2DD4BF' />
+          <stop offset='1' stopColor='#0F766E' />
+        </linearGradient>
+      </defs>
+
+      {/* Fundo */}
+      <rect width='512' height='512' fill={`url(#${gradientId})`} />
+
+      {/* Headset: arco e haste do microfone */}
+      <g fill='none' stroke='#FFFFFF' strokeWidth='24' strokeLinecap='round'>
+        <path d='M150 284 A106 106 0 0 1 362 284' />
+        <path d='M362 344 Q362 394 304 394' />
+      </g>
+
+      {/* Auscultadores e microfone */}
+      <rect x='126' y='262' width='48' height='90' rx='22' fill='#FFFFFF' />
+      <rect x='338' y='262' width='48' height='90' rx='22' fill='#FFFFFF' />
+      <circle cx='290' cy='394' r='16' fill='#FFFFFF' />
+
+      {/* Brilho de IA */}
       <path
-        d='M15.5 28c0-11 7.4-18 16.5-18s16.5 7 16.5 18v15c0 3.3-2.7 6-6 6h-21c-3.3 0-6-2.7-6-6z'
-        fill='#6b4226'
+        d='M256 250 C262 282 274 294 306 300 C274 306 262 318 256 350 C250 318 238 306 206 300 C238 294 250 282 256 250 Z'
+        fill='#FFFFFF'
       />
-      {/* Ombros / camisa azul Pro-Lite */}
       <path
-        d='M8 66c0-13 10-20 24-20s24 7 24 20z'
-        fill='var(--color-brand, #1e90ff)'
+        d='M308 222 C311 236 316 241 330 244 C316 247 311 252 308 266 C305 252 300 247 286 244 C300 241 305 236 308 222 Z'
+        fill='#FFFFFF'
+        opacity='0.85'
       />
-      {/* Gola */}
-      <path d='M25.5 46.5 32 54l6.5-7.5c-2-.4-4.2-.5-6.5-.5s-4.5.1-6.5.5z' fill='#ffffff' />
-      {/* Pescoço */}
-      <path d='M27.5 39h9v7.5c0 2.5-2 4.5-4.5 4.5s-4.5-2-4.5-4.5z' fill='#e9b08a' />
-      {/* Rosto */}
-      <ellipse cx='32' cy='29' rx='11' ry='12.5' fill='#f6c9a8' />
-      {/* Franja */}
-      <path
-        d='M20.5 28c.5-9 5.5-13.5 11.5-13.5S43 19 43.5 28c-4.5-.8-8.5-3.5-11-7.5-2.5 4-7 6.7-12 7.5z'
-        fill='#6b4226'
-      />
-      {/* Olhos */}
-      <circle cx='27.3' cy='30' r='1.35' fill='#2d2f34' />
-      <circle cx='36.7' cy='30' r='1.35' fill='#2d2f34' />
-      {/* Bochechas */}
-      <circle cx='24.8' cy='33.8' r='2' fill='#f29b8e' opacity='.45' />
-      <circle cx='39.2' cy='33.8' r='2' fill='#f29b8e' opacity='.45' />
-      {/* Sorriso */}
-      <path
-        d='M28 35c1.1 1.7 2.5 2.5 4 2.5s2.9-.8 4-2.5'
-        fill='none'
-        stroke='#b9544c'
-        strokeWidth='1.5'
-        strokeLinecap='round'
-      />
-      {/* Headset: arco, auscultadores e microfone */}
-      <path
-        d='M18 29c0-10 6.3-16.5 14-16.5S46 19 46 29'
-        fill='none'
-        stroke='#2d2f34'
-        strokeWidth='2.2'
-        strokeLinecap='round'
-      />
-      <rect x='15.3' y='26' width='5.4' height='9.5' rx='2.7' fill='#2d2f34' />
-      <rect x='43.3' y='26' width='5.4' height='9.5' rx='2.7' fill='#2d2f34' />
-      <path
-        d='M18 35c0 4 2.8 5.8 6.5 5.8'
-        fill='none'
-        stroke='#2d2f34'
-        strokeWidth='1.6'
-        strokeLinecap='round'
-      />
-      <circle cx='25.3' cy='40.8' r='1.7' fill='#2d2f34' />
     </svg>
   );
 }
