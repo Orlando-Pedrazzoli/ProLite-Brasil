@@ -12,6 +12,7 @@
 'use client';
 
 import { useState, useEffect, use } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -26,6 +27,9 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatCurrency } from '@/lib/utils/formatCurrency';
+import { compareSizes } from '@/lib/utils/sizeOrder';
+import { colorKey } from '@/lib/utils/variants';
+import { cardImage } from '@/lib/utils/cardImage';
 import {
   calculateInstallments,
   calculatePixPrice,
@@ -227,12 +231,54 @@ export default function ProductDetailPage({
     : 0;
   const showBadges = product.isNewArrival || product.isOnSale || hasDiscount;
 
-  const colorFamilyProducts = familyProducts.filter(
-    fp => ['color', 'both'].includes(fp.variantType || '') && fp.colorCode,
-  );
-  const sizeFamilyProducts = familyProducts.filter(
-    fp => ['size', 'both'].includes(fp.variantType || '') && fp.size,
-  );
+  // ═══ VARIANTES DA FAMÍLIA ═══
+  // Cores: UMA miniatura por cor (antes cada tamanho da mesma cor gerava
+  // uma bolinha repetida). Ao trocar de cor, abre o mesmo tamanho nessa cor
+  // quando existe. Tamanhos: só os da cor atual, ordenados (PP → GG).
+  const currentColorKey = colorKey(product);
+  const hasFamily = familyProducts.length > 1;
+
+  const colorOptions = (() => {
+    const groups = new Map<string, FamilyProduct[]>();
+    for (const fp of familyProducts) {
+      const key = colorKey(fp);
+      groups.set(key, [...(groups.get(key) ?? []), fp]);
+    }
+    return [...groups.entries()].map(([key, members]) => {
+      const pick =
+        (key === currentColorKey &&
+          members.find(m => m._id === product._id)) ||
+        members.find(m => m.size && m.size === product.size && m.stock > 0) ||
+        members.find(m => m.stock > 0 && m.isMainVariant) ||
+        members.find(m => m.stock > 0) ||
+        members[0];
+      return {
+        key,
+        target: pick,
+        label: pick.color || members.find(m => m.color)?.color || '',
+        image:
+          members.find(m => m.thumbnail)?.thumbnail ||
+          members.find(m => m.images?.length)?.images[0],
+        soldOut: members.every(m => m.stock <= 0),
+      };
+    });
+  })();
+
+  const sizeOptions = (() => {
+    const bySize = new Map<string, FamilyProduct>();
+    for (const fp of familyProducts) {
+      if (!fp.size || colorKey(fp) !== currentColorKey) continue;
+      const current = bySize.get(fp.size);
+      if (!current || (current.stock <= 0 && fp.stock > 0)) {
+        bySize.set(fp.size, fp);
+      }
+    }
+    return [...bySize.values()].sort((a, b) => compareSizes(a.size!, b.size!));
+  })();
+
+  const showColorSection =
+    hasFamily && (colorOptions.length > 1 || Boolean(product.color));
+  const showSizeSection = sizeOptions.length > 1;
 
   const handleAddToCart = () => {
     addToCart(
@@ -419,45 +465,61 @@ export default function ProductDetailPage({
             </div>
           </div>
 
-          {/* ═══ FAMILY COLOR VARIANTS ═══ */}
-          {colorFamilyProducts.length > 1 && (
+          {/* ═══ COR (miniaturas, 1 por cor) ═══ */}
+          {showColorSection && (
             <div>
-              <p className='text-sm font-medium text-gray-700 mb-2'>
-                Cor: <span className='text-brand'>{product.color}</span>
+              <p className='text-sm text-gray-700 mb-2'>
+                <span className='font-semibold'>Cor</span>{' '}
+                <span className='text-gray-600'>{product.color}</span>
               </p>
               <div className='flex flex-wrap gap-2'>
-                {colorFamilyProducts.map(fp => {
-                  const isActive = fp._id === product._id;
-                  const isDual =
-                    fp.colorCode2 && fp.colorCode2 !== fp.colorCode;
+                {colorOptions.map(opt => {
+                  const isActive = opt.key === currentColorKey;
+                  const t = opt.target;
+                  const isDual = t.colorCode2 && t.colorCode2 !== t.colorCode;
                   return (
                     <Link
-                      key={fp._id}
-                      href={`/produtos/${fp.slug}`}
-                      className={`w-10 h-10 rounded-full transition-all hover:scale-110 ${isActive ? 'ring-2 ring-brand ring-offset-2' : 'border-2 border-gray-300 hover:border-gray-500'} ${fp.stock <= 0 ? 'opacity-40' : ''}`}
-                      title={fp.color}
+                      key={opt.key}
+                      href={`/produtos/${t.slug}`}
+                      aria-current={isActive ? 'true' : undefined}
+                      aria-label={`Cor: ${opt.label || 'padrão'}`}
+                      title={opt.label}
+                      className={`relative block w-[72px] h-[90px] overflow-hidden rounded-md bg-white transition-all ${
+                        isActive
+                          ? 'ring-2 ring-chumbo ring-offset-1'
+                          : 'ring-1 ring-gray-200 hover:ring-gray-500'
+                      } ${opt.soldOut ? 'opacity-50' : ''}`}
                     >
-                      {isDual ? (
-                        <div
-                          className='w-full h-full rounded-full overflow-hidden'
-                          style={{
-                            background: `linear-gradient(135deg, ${fp.colorCode} 50%, ${fp.colorCode2} 50%)`,
-                            border:
-                              isLight(fp.colorCode!) || isLight(fp.colorCode2!)
-                                ? '1px solid #d1d5db'
-                                : 'none',
-                          }}
+                      {opt.image ? (
+                        <Image
+                          src={cardImage(opt.image)}
+                          alt={opt.label || product.name}
+                          fill
+                          sizes='72px'
+                          className='object-contain p-1'
                         />
                       ) : (
-                        <div
-                          className='w-full h-full rounded-full'
-                          style={{
-                            backgroundColor: fp.colorCode,
-                            border: isLight(fp.colorCode!)
-                              ? '1px solid #d1d5db'
-                              : 'none',
-                          }}
+                        <span
+                          className='absolute inset-3 rounded-full'
+                          style={
+                            isDual
+                              ? {
+                                  background: `linear-gradient(135deg, ${t.colorCode} 50%, ${t.colorCode2} 50%)`,
+                                }
+                              : {
+                                  backgroundColor: t.colorCode || '#e5e7eb',
+                                  border:
+                                    t.colorCode && isLight(t.colorCode)
+                                      ? '1px solid #d1d5db'
+                                      : undefined,
+                                }
+                          }
                         />
+                      )}
+                      {opt.soldOut && (
+                        <span className='absolute inset-x-0 bottom-0 bg-white/85 text-[10px] font-medium text-gray-600 text-center py-0.5'>
+                          Esgotado
+                        </span>
                       )}
                     </Link>
                   );
@@ -466,20 +528,39 @@ export default function ProductDetailPage({
             </div>
           )}
 
-          {/* ═══ FAMILY SIZE VARIANTS ═══ */}
-          {sizeFamilyProducts.length > 1 && (
+          {/* ═══ TAMANHO (só da cor atual) ═══ */}
+          {showSizeSection && (
             <div>
-              <p className='text-sm font-medium text-gray-700 mb-2'>
-                Tamanho: <span className='text-brand'>{product.size}</span>
+              <p className='text-sm text-gray-700 mb-2'>
+                <span className='font-semibold'>Tamanho</span>{' '}
+                <span className='text-gray-600'>{product.size}</span>
               </p>
               <div className='flex flex-wrap gap-2'>
-                {sizeFamilyProducts.map(fp => {
+                {sizeOptions.map(fp => {
                   const isActive = fp._id === product._id;
-                  return (
+                  const soldOut = fp.stock <= 0;
+                  const className = `min-w-[3.5rem] h-11 px-3 flex items-center justify-center border text-sm font-semibold transition-colors ${
+                    isActive
+                      ? 'border-chumbo bg-chumbo text-white'
+                      : soldOut
+                        ? 'border-gray-200 text-gray-300 line-through cursor-not-allowed'
+                        : 'border-gray-300 text-gray-900 hover:border-chumbo'
+                  }`;
+                  return soldOut && !isActive ? (
+                    <span
+                      key={fp._id}
+                      className={className}
+                      title='Esgotado'
+                      aria-disabled='true'
+                    >
+                      {fp.size}
+                    </span>
+                  ) : (
                     <Link
                       key={fp._id}
                       href={`/produtos/${fp.slug}`}
-                      className={`px-3 py-1.5 border rounded-md text-sm font-medium transition-colors ${isActive ? 'border-brand bg-brand/10 text-brand' : 'border-gray-300 text-gray-600 hover:border-gray-500'} ${fp.stock <= 0 ? 'opacity-40 pointer-events-none' : ''}`}
+                      aria-current={isActive ? 'true' : undefined}
+                      className={className}
                     >
                       {fp.size}
                     </Link>

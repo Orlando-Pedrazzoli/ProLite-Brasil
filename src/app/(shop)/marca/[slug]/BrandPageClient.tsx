@@ -1,13 +1,16 @@
 // src/app/(shop)/marca/[slug]/BrandPageClient.tsx
 'use client';
 
-import { useState, useEffect, useCallback, use } from 'react';
+import { useState, useEffect, useCallback, useMemo, use } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { SlidersHorizontal, X } from 'lucide-react';
 import Link from 'next/link';
 import ProductGrid from '@/components/product/ProductGrid';
 import ProductSort from '@/components/product/ProductSort';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import BrandFilters, {
+  BRAND_FILTER_KEYS,
+  type BrandFilterValues,
+} from '@/components/product/BrandFilters';
 
 interface Product {
   _id: string;
@@ -44,14 +47,6 @@ interface BrandInfo {
   logo?: string;
 }
 
-interface CategoryInfo {
-  _id: string;
-  name: string;
-  slug: string;
-  parent?: string | null;
-  level?: number;
-}
-
 const PAGE_SIZE = 24;
 
 export default function MarcaPage({
@@ -72,30 +67,48 @@ export default function MarcaPage({
   });
   const [loading, setLoading] = useState(true);
   const [brandInfo, setBrandInfo] = useState<BrandInfo | null>(null);
-  const [categories, setCategories] = useState<CategoryInfo[]>([]);
+  const [brandNotFound, setBrandNotFound] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const page = searchParams.get('page') || '1';
   const sort = searchParams.get('sort') || '-createdAt';
-  const category = searchParams.get('category') || '';
-  const minPrice = searchParams.get('minPrice') || '';
-  const maxPrice = searchParams.get('maxPrice') || '';
+
+  // Todos os filtros vêm da URL. ?category= é o SLUG da categoria-raiz;
+  // ?subcategory= é o _id. A string serve de dependência estável.
+  const filtersKey = BRAND_FILTER_KEYS.map(
+    k => `${k}=${searchParams.get(k) || ''}`,
+  ).join('&');
+  const selected = useMemo<BrandFilterValues>(() => {
+    const values: BrandFilterValues = {};
+    for (const part of filtersKey.split('&')) {
+      const [k, ...rest] = part.split('=');
+      const v = rest.join('=');
+      if (v) values[k as keyof BrandFilterValues] = v;
+    }
+    return values;
+  }, [filtersKey]);
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchBrand = async () => {
       try {
         const res = await fetch('/api/catalog');
         const data = await res.json();
         if (data.success) {
           const brand = data.brands.find((b: BrandInfo) => b.slug === slug);
-          if (brand) setBrandInfo(brand);
-          setCategories(data.categories || []);
+          if (brand) {
+            setBrandInfo(brand);
+            setBrandNotFound(false);
+          } else {
+            setBrandNotFound(true);
+            setLoading(false);
+          }
         }
       } catch {
         console.error('Erro ao carregar marca');
+        setLoading(false);
       }
     };
-    fetchData();
+    fetchBrand();
   }, [slug]);
 
   const fetchProducts = useCallback(async () => {
@@ -109,9 +122,12 @@ export default function MarcaPage({
         isActive: 'true',
         brand: brandInfo._id,
       });
-      if (category) params.set('category', category);
-      if (minPrice) params.set('minPrice', minPrice);
-      if (maxPrice) params.set('maxPrice', maxPrice);
+      for (const key of BRAND_FILTER_KEYS) {
+        const value = selected[key];
+        if (!value) continue;
+        // categorySlug inclui a raiz + todas as subcategorias dela
+        params.set(key === 'category' ? 'categorySlug' : key, value);
+      }
 
       const res = await fetch(`/api/products?${params}`);
       const data = await res.json();
@@ -124,7 +140,7 @@ export default function MarcaPage({
     } finally {
       setLoading(false);
     }
-  }, [page, sort, brandInfo, category, minPrice, maxPrice]);
+  }, [page, sort, brandInfo, selected]);
 
   useEffect(() => {
     if (brandInfo) fetchProducts();
@@ -139,7 +155,8 @@ export default function MarcaPage({
       else p.delete(key);
     });
     p.delete('page');
-    router.push(`${basePath}?${p.toString()}`);
+    const qs = p.toString();
+    router.push(qs ? `${basePath}?${qs}` : basePath);
   };
 
   const handleSortChange = (newSort: string) => {
@@ -154,18 +171,44 @@ export default function MarcaPage({
   };
 
   const handleClearFilters = () => {
-    router.push(basePath);
+    // Mantém a ordenação escolhida
+    router.push(sort !== '-createdAt' ? `${basePath}?sort=${sort}` : basePath);
   };
 
-  const hasActiveFilters = category || minPrice || maxPrice;
+  const renderFilters = (insideMobileDrawer: boolean) =>
+    brandInfo ? (
+      <BrandFilters
+        brandId={brandInfo._id}
+        selected={selected}
+        onFilterChange={f => {
+          updateParams(f);
+          if (insideMobileDrawer) setShowMobileFilters(false);
+        }}
+        onClearFilters={() => {
+          handleClearFilters();
+          if (insideMobileDrawer) setShowMobileFilters(false);
+        }}
+      />
+    ) : null;
 
-  const rootCategories = categories.filter(c => c.level === 0);
+  if (brandNotFound) {
+    return (
+      <div className='max-w-7xl mx-auto px-4 py-16 text-center'>
+        <h1 className='text-2xl font-bold text-gray-900 mb-2'>
+          Marca não encontrada
+        </h1>
+        <Link href='/produtos' className='text-brand hover:underline'>
+          Ver todos os produtos
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className='max-w-7xl mx-auto px-4 py-6'>
       <nav className='text-sm text-gray-500 mb-6'>
         <Link href='/' className='hover:text-brand'>
-          Inicio
+          Início
         </Link>
         <span className='mx-2'>/</span>
         <span className='text-gray-700'>{brandInfo?.name || 'Marca'}</span>
@@ -185,23 +228,7 @@ export default function MarcaPage({
 
       <div className='flex gap-8'>
         <div className='hidden md:block w-56 flex-shrink-0'>
-          <BrandFilters
-            categories={rootCategories}
-            selectedCategory={category}
-            minPrice={minPrice}
-            maxPrice={maxPrice}
-            hasActiveFilters={!!hasActiveFilters}
-            onCategoryChange={catId =>
-              updateParams({ category: catId || undefined })
-            }
-            onPriceChange={(min, max) =>
-              updateParams({
-                minPrice: min || undefined,
-                maxPrice: max || undefined,
-              })
-            }
-            onClearFilters={handleClearFilters}
-          />
+          {renderFilters(false)}
         </div>
 
         {showMobileFilters && (
@@ -217,28 +244,7 @@ export default function MarcaPage({
                   <X size={20} />
                 </button>
               </div>
-              <BrandFilters
-                categories={rootCategories}
-                selectedCategory={category}
-                minPrice={minPrice}
-                maxPrice={maxPrice}
-                hasActiveFilters={!!hasActiveFilters}
-                onCategoryChange={catId => {
-                  updateParams({ category: catId || undefined });
-                  setShowMobileFilters(false);
-                }}
-                onPriceChange={(min, max) => {
-                  updateParams({
-                    minPrice: min || undefined,
-                    maxPrice: max || undefined,
-                  });
-                  setShowMobileFilters(false);
-                }}
-                onClearFilters={() => {
-                  handleClearFilters();
-                  setShowMobileFilters(false);
-                }}
-              />
+              {renderFilters(true)}
             </div>
           </div>
         )}
@@ -258,117 +264,5 @@ export default function MarcaPage({
         </div>
       </div>
     </div>
-  );
-}
-
-function BrandFilters({
-  categories,
-  selectedCategory,
-  minPrice,
-  maxPrice,
-  hasActiveFilters,
-  onCategoryChange,
-  onPriceChange,
-  onClearFilters,
-}: {
-  categories: CategoryInfo[];
-  selectedCategory: string;
-  minPrice: string;
-  maxPrice: string;
-  hasActiveFilters: boolean;
-  onCategoryChange: (catId: string | null) => void;
-  onPriceChange: (min: string, max: string) => void;
-  onClearFilters: () => void;
-}) {
-  const [showCategories, setShowCategories] = useState(true);
-  const [showPrice, setShowPrice] = useState(true);
-  const [localMin, setLocalMin] = useState(minPrice);
-  const [localMax, setLocalMax] = useState(maxPrice);
-
-  useEffect(() => {
-    setLocalMin(minPrice);
-    setLocalMax(maxPrice);
-  }, [minPrice, maxPrice]);
-
-  return (
-    <aside className='w-full'>
-      {hasActiveFilters && (
-        <button
-          onClick={onClearFilters}
-          className='flex items-center gap-1 text-sm text-brand hover:text-brand-dark mb-4 font-medium'
-        >
-          <X size={14} />
-          Limpar filtros
-        </button>
-      )}
-
-      <div className='border-b border-gray-200 pb-4 mb-4'>
-        <button
-          onClick={() => setShowCategories(!showCategories)}
-          className='flex items-center justify-between w-full text-sm font-bold text-gray-900 uppercase mb-3'
-        >
-          Categorias
-          {showCategories ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-        </button>
-        {showCategories && (
-          <div className='space-y-1'>
-            {categories.map(cat => (
-              <button
-                key={cat._id}
-                onClick={() =>
-                  onCategoryChange(
-                    selectedCategory === cat._id ? null : cat._id,
-                  )
-                }
-                className={`block w-full text-left text-sm py-1.5 px-2 rounded transition-colors ${
-                  selectedCategory === cat._id
-                    ? 'text-brand font-semibold bg-brand-50'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                }`}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className='pb-4'>
-        <button
-          onClick={() => setShowPrice(!showPrice)}
-          className='flex items-center justify-between w-full text-sm font-bold text-gray-900 uppercase mb-3'
-        >
-          Preco
-          {showPrice ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-        </button>
-        {showPrice && (
-          <div className='space-y-3'>
-            <div className='flex items-center gap-2'>
-              <input
-                type='number'
-                placeholder='Min'
-                value={localMin}
-                onChange={e => setLocalMin(e.target.value)}
-                className='w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-brand'
-              />
-              <span className='text-gray-400 text-sm'>—</span>
-              <input
-                type='number'
-                placeholder='Max'
-                value={localMax}
-                onChange={e => setLocalMax(e.target.value)}
-                className='w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-brand'
-              />
-            </div>
-            <button
-              onClick={() => onPriceChange(localMin, localMax)}
-              className='w-full py-1.5 bg-chumbo text-white text-sm font-medium rounded hover:bg-chumbo-light transition-colors'
-            >
-              Filtrar
-            </button>
-          </div>
-        )}
-      </div>
-    </aside>
   );
 }

@@ -13,6 +13,13 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Largura do site: o container `max-w-7xl` (navbar, footer, listagens,
+   página de produto) passa de 80rem (1280px) para 100rem (1600px) — mais
+   espaço para o grid de produtos e imagens maiores. */
+@theme {
+  --container-7xl: 100rem;
+}
+
 /* ============================================================
    IDENTIDADE PRO-LITE — fonte única das cores da marca.
    Gera as utilities Tailwind (bg-brand, text-brand-dark, ring-brand,

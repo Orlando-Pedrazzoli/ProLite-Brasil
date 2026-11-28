@@ -56,6 +56,14 @@ export async function GET(request: NextRequest) {
     const template = searchParams.get('template') || '';
     const size = searchParams.get('size') || '';
 
+    // Atributos de wetsuits (a sidebar já os mostrava, mas a listagem
+    // ignorava-os — os counts mudavam e os produtos não)
+    const wetsuitType = searchParams.get('wetsuitType') || '';
+    const thickness = searchParams.get('thickness') || '';
+    const gender = searchParams.get('gender') || '';
+    const wetsuitLine = searchParams.get('wetsuitLine') || '';
+    const zipperType = searchParams.get('zipperType') || '';
+
     const minPrice = searchParams.get('minPrice');
     const maxPrice = searchParams.get('maxPrice');
 
@@ -121,6 +129,13 @@ export async function GET(request: NextRequest) {
     if (construction) filter.construction = construction;
     if (template) filter.template = template;
     if (size) filter.size = size;
+
+    // Filtros de wetsuits
+    if (wetsuitType) filter.wetsuitType = wetsuitType;
+    if (thickness) filter.thickness = thickness;
+    if (gender) filter.gender = gender;
+    if (wetsuitLine) filter.wetsuitLine = wetsuitLine;
+    if (zipperType) filter.zipperType = zipperType;
 
     if (minPrice || maxPrice) {
       const priceFilter: Record<string, number> = {};
