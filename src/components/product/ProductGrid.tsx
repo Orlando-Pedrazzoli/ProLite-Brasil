@@ -110,11 +110,12 @@ export default function ProductGrid({
   const cols = wide
     ? 'md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5'
     : 'md:grid-cols-3 lg:grid-cols-4';
+  // Card sem botão: mais espaço vertical entre linhas (layout "clean")
   const gap = wide
-    ? 'gap-4 md:gap-6'
+    ? 'gap-x-3 gap-y-8 md:gap-x-6 md:gap-y-10'
     : mobileView === '1'
-      ? 'gap-4'
-      : 'gap-3 md:gap-4';
+      ? 'gap-x-4 gap-y-10 md:gap-x-5'
+      : 'gap-x-3 gap-y-8 md:gap-x-5 md:gap-y-10';
   const gridClasses =
     mobileView === '1'
       ? `grid grid-cols-1 ${cols} ${gap}`
@@ -133,10 +134,11 @@ export default function ProductGrid({
         )}
         <div className={gridClasses}>
           {[...Array(8)].map((_, i) => (
-            <div
-              key={i}
-              className='bg-gray-100 rounded-lg animate-pulse aspect-[3/4]'
-            />
+            <div key={i} className='animate-pulse'>
+              <div className='aspect-[4/5] rounded-md bg-gray-100' />
+              <div className='mt-3 h-3 w-3/4 rounded bg-gray-100' />
+              <div className='mt-2 h-3 w-1/3 rounded bg-gray-100' />
+            </div>
           ))}
         </div>
       </div>

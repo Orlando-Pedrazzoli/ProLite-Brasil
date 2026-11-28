@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import connectDB from '@/lib/db/connect';
 import Product from '@/lib/models/Product';
 import Category from '@/lib/models/Category';
@@ -112,8 +113,12 @@ export async function GET(request: NextRequest) {
 
     // ═══ Filtros aplicados (para counts contextuais) ═══
     const appliedFilter = { ...baseFilter };
-    if (brand) appliedFilter.brand = brand;
-    if (subcategory) appliedFilter.subcategory = subcategory;
+    // ObjectId explícito: o Product.aggregate NÃO faz cast de strings
+    // (ao contrário do find), e o $match com a string nunca casava.
+    if (brand && mongoose.Types.ObjectId.isValid(brand))
+      appliedFilter.brand = new mongoose.Types.ObjectId(brand);
+    if (subcategory && mongoose.Types.ObjectId.isValid(subcategory))
+      appliedFilter.subcategory = new mongoose.Types.ObjectId(subcategory);
     // Quilhas
     if (setup) appliedFilter.setup = setup;
     if (construction) appliedFilter.construction = construction;

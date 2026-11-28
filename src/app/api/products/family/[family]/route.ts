@@ -22,7 +22,7 @@ export async function GET(
       isActive: true,
     })
       .select(
-        'name slug price compareAtPrice images thumbnail variantType color colorCode colorCode2 size isMainVariant stock',
+        'name slug price compareAtPrice images thumbnail variantType color colorCode colorCode2 size isMainVariant stock sku weight',
       )
       .sort({ isMainVariant: -1, createdAt: 1 })
       .lean();
