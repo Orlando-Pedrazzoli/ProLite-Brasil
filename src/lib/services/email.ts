@@ -32,10 +32,11 @@
 //     resposta). sendEmail ganhou replyTo opcional (retrocompatível).
 
 import { Resend } from 'resend';
-import { company } from '@/lib/config/company';
+import { company, getFormattedAddress } from '@/lib/config/company';
 import connectDB from '@/lib/db/connect';
 import Order from '@/lib/models/Order';
 import type { IReseller } from '@/lib/types/reseller';
+import type { IRentalRequest } from '@/lib/types/rental';
 import { formatCNPJ, formatPhone } from '@/lib/utils/validators';
 
 interface EmailParams {
@@ -761,6 +762,160 @@ export async function sendResellerRejected(r: IReseller): Promise<boolean> {
           Se quiser conversar sobre isso, responda a este e-mail ou chame no
           WhatsApp <a href="https://wa.me/${company.whatsapp}" style="color:#1E90FF;">${company.whatsappDisplay}</a>.
         </p>
+      </div>`),
+  });
+}
+
+
+// ───────────────────────── LOCAÇÃO DE CAPAS ─────────────────────────
+// Pedidos de reserva feitos em /locacao. Destino da loja: RENTAL_NOTIFY_EMAIL
+// (Vercel) ou o e-mail da empresa. Datas guardadas à meia-noite UTC →
+// formatar SEMPRE com timeZone UTC.
+
+const RENTAL_TO = process.env.RENTAL_NOTIFY_EMAIL || company.email;
+
+const rentalDate = (d: Date) =>
+  new Date(d).toLocaleDateString('pt-BR', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+
+function rentalRowsHtml(r: IRentalRequest, withCustomer: boolean): string {
+  const rows: [string, string][] = [
+    ['Pedido', r.code],
+    ['Capa', r.itemSnapshot.name],
+    ['Período', `${r.days} dias`],
+    ['Retirada', rentalDate(r.pickupDate)],
+    ['Devolução', rentalDate(r.returnDate)],
+    ['Valor da locação', `${brl(r.total)} (${brl(r.itemSnapshot.dailyRate)}/dia)`],
+    ['Caução (estornada)', brl(r.itemSnapshot.deposit)],
+  ];
+  if (r.destination) rows.push(['Destino da trip', r.destination]);
+  if (withCustomer) {
+    rows.push(
+      ['Cliente', r.customer.name],
+      ['E-mail', r.customer.email],
+      ['WhatsApp', formatPhone(r.customer.phone)],
+    );
+  }
+  return rows
+    .map(
+      ([k, v]) => `
+      <tr>
+        <td style="padding:6px 12px 6px 0;color:#6b7280;font-size:13px;white-space:nowrap;vertical-align:top;"><strong style="color:#374151;">${k}</strong></td>
+        <td style="padding:6px 0;color:#374151;font-size:13px;">${esc(v)}</td>
+      </tr>`,
+    )
+    .join('');
+}
+
+/** Novo pedido de locação → LOJA. Reply-To = cliente. */
+export async function sendRentalRequestNotification(
+  r: IRentalRequest,
+): Promise<boolean> {
+  const adminUrl = `${company.url}/admin/locacao?id=${String(r._id)}`;
+  const waUrl = `https://wa.me/55${r.customer.phone}?text=${encodeURIComponent(
+    `Olá ${r.customer.name.split(' ')[0]}! Aqui é da Pro-Lite, sobre o seu pedido de locação ${r.code} (${r.itemSnapshot.name}).`,
+  )}`;
+  return sendEmail({
+    to: RENTAL_TO,
+    replyTo: r.customer.email,
+    subject: `🏄 Nova reserva de capa · ${r.itemSnapshot.name} · ${r.days} dias (${r.code})`,
+    html: shell(`
+      <div style="padding:32px 28px;">
+        <h2 style="margin:0 0 6px;color:#111827;font-size:20px;">Novo pedido de locação</h2>
+        <p style="margin:0 0 18px;color:#6b7280;font-size:13px;">
+          Entre em contato com o cliente para combinar a retirada e a devolução.
+        </p>
+        <table style="border-collapse:collapse;margin:0 0 16px;">${rentalRowsHtml(r, true)}</table>
+        ${
+          r.message
+            ? `<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin:0 0 8px;">
+                 <p style="margin:0 0 4px;color:#6b7280;font-size:12px;">Mensagem do cliente</p>
+                 <p style="margin:0;color:#374151;font-size:14px;line-height:1.7;white-space:pre-wrap;">${esc(r.message)}</p>
+               </div>`
+            : ''
+        }
+        <div style="text-align:center;margin:28px 0 0;">
+          <a href="${waUrl}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:8px;margin:4px;">
+            Chamar no WhatsApp
+          </a>
+          <a href="${adminUrl}" style="display:inline-block;background:#2D2F34;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:8px;margin:4px;">
+            Abrir no painel
+          </a>
+        </div>
+      </div>`),
+  });
+}
+
+function rentalHowItWorksHtml(): string {
+  return `
+    <p style="margin:0 0 6px;color:#374151;font-size:14px;font-weight:700;">Retirada e devolução</p>
+    <p style="margin:0 0 16px;color:#4b5563;font-size:14px;line-height:1.6;">
+      ${esc(company.name)} · ${esc(getFormattedAddress())}
+    </p>
+    <p style="margin:0 0 16px;color:#6b7280;font-size:13px;line-height:1.6;">
+      Na retirada é feita uma caução no cartão como garantia (como no aluguel de
+      carro), cancelada/estornada na devolução da capa.
+    </p>`;
+}
+
+/** Confirmação ao CLIENTE de que o pedido foi recebido. */
+export async function sendRentalRequestReceived(
+  r: IRentalRequest,
+): Promise<boolean> {
+  const firstName = r.customer.name.trim().split(' ')[0] || '';
+  return sendEmail({
+    to: r.customer.email,
+    replyTo: RENTAL_TO,
+    subject: `Recebemos seu pedido de locação ${r.code} - Pro-Lite`,
+    html: shell(`
+      <div style="padding:32px 28px;">
+        <h2 style="margin:0 0 12px;color:#111827;font-size:20px;">Pedido recebido${firstName ? `, ${esc(firstName)}` : ''}! 🤙</h2>
+        <p style="margin:0 0 18px;color:#4b5563;font-size:15px;line-height:1.6;">
+          Obrigado por escolher a Pro-Lite para a sua surf trip. Nossa equipe vai
+          entrar em contato pelo WhatsApp para <strong>confirmar a disponibilidade
+          e agendar a retirada e a devolução</strong> da capa. Nada é cobrado agora.
+        </p>
+        <table style="border-collapse:collapse;margin:0 0 20px;">${rentalRowsHtml(r, false)}</table>
+        ${rentalHowItWorksHtml()}
+        <div style="text-align:center;">
+          <a href="https://wa.me/${company.whatsapp}?text=${encodeURIComponent(`Olá! Sobre o meu pedido de locação ${r.code}.`)}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 36px;border-radius:8px;">
+            WhatsApp ${company.whatsappDisplay}
+          </a>
+        </div>
+      </div>`),
+  });
+}
+
+/** Reserva CONFIRMADA pela equipe → cliente. */
+export async function sendRentalConfirmed(r: IRentalRequest): Promise<boolean> {
+  const firstName = r.customer.name.trim().split(' ')[0] || '';
+  return sendEmail({
+    to: r.customer.email,
+    replyTo: RENTAL_TO,
+    subject: `✅ Reserva confirmada ${r.code} - Pro-Lite`,
+    html: shell(`
+      <div style="padding:32px 28px;">
+        <h2 style="margin:0 0 12px;color:#111827;font-size:20px;">Reserva confirmada${firstName ? `, ${esc(firstName)}` : ''}! 🏄</h2>
+        <p style="margin:0 0 18px;color:#4b5563;font-size:15px;line-height:1.6;">
+          A sua capa está reservada. Confira os dados abaixo e, se precisar de
+          mudar alguma coisa, fale com a gente pelo WhatsApp.
+        </p>
+        <table style="border-collapse:collapse;margin:0 0 20px;">${rentalRowsHtml(r, false)}</table>
+        ${rentalHowItWorksHtml()}
+        <p style="margin:0 0 20px;color:#4b5563;font-size:14px;line-height:1.6;">
+          Aproveite a visita para levar o que faltar para a trip: parafina,
+          deck, leash e mais.
+        </p>
+        <div style="text-align:center;">
+          <a href="https://wa.me/${company.whatsapp}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 36px;border-radius:8px;">
+            WhatsApp ${company.whatsappDisplay}
+          </a>
+        </div>
       </div>`),
   });
 }

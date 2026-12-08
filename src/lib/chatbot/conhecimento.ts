@@ -115,4 +115,8 @@ export const conhecimento: { pergunta: string; resposta: string }[] = [
     resposta:
       'Na grande maioria das capas, sim. A altura permite transportar a prancha com as quilhas.',
   },
+  {
+    pergunta: 'Dá para alugar uma capa sarcófago / capa de viagem?',
+    resposta: `Sim. A Pro-Lite aluga capas sarcófago para surf trip por 10, 15, 20 dias ou mais, cobradas por diária (o valor de cada modelo está na página). O pedido de reserva é feito em ${company.url}/locacao, sem pagamento online: a equipe confirma a disponibilidade pelo WhatsApp e agenda a retirada e a devolução. A capa é retirada e devolvida no endereço da loja (${getFormattedAddress()}). Na retirada são cobrados a locação e uma caução no cartão, estornada na devolução. O seguro contra avarias em alças, puxadores, zíperes, riscos e arranhões está incluso.`,
+  },
 ];

@@ -145,6 +145,14 @@ export default function Footer() {
                   FAQ
                 </Link>
               </li>
+              <li>
+                <Link
+                  href='/locacao'
+                  className='text-sm hover:text-brand transition-colors'
+                >
+                  Aluguel de Capa Sarcófago
+                </Link>
+              </li>
             </ul>
           </div>
 

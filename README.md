@@ -55,6 +55,14 @@ E-commerce completo de equipamentos de surf inspirado na [OnlySurf](https://www.
 - [x] PDP básica (`src/app/(shop)/produtos/[slug]/page.tsx`) — galeria, preço, PIX/Boleto, variantes, especificações, reviews, produtos relacionados
 - [x] API route GET by slug (`src/app/api/products/slug/[slug]/route.ts`)
 
+### Locação de capas sarcófago ✅
+- Página pública `/locacao` (landing + reserva): capa → período (10/15/20 dias ou mais) → data de retirada → dados; preço = diária × dias; sem pagamento online
+- Aba lateral fixa "Alugue capa sarcófago" em todo o site (`src/components/marketing/RentalSideTab.tsx`), escondida no admin, PDV, checkout e na própria `/locacao`
+- Admin `/admin/locacao`: pedidos (Aguardando → Confirmada → Retirada → Devolvida / Cancelada, remarcar, notas, WhatsApp) e capas (fotos, diária, mínimo de dias, caução, estoque)
+- Disponibilidade: reservas confirmadas/retiradas ocupam uma unidade nas datas; o estoque da capa limita as sobreposições
+- APIs: `POST /api/rentals`, `GET /api/rentals/availability`, `/api/rentals/requests[/id]`, `/api/rentals/items[/id]`
+- E-mails: loja (`RENTAL_NOTIFY_EMAIL` ou e-mail da empresa), recibo ao cliente e confirmação de reserva
+
 ### Dados já cadastrados no DB ✅
 
 - [x] Admin user criado

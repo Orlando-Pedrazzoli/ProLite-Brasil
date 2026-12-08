@@ -10,6 +10,7 @@ import CartSidebar from '@/components/layout/CartSidebar';
 // import NewsletterModalTrigger from '@/components/marketing/NewsletterModalTrigger'; // desativado temporariamente a pedido do cliente
 import CookieConsent from '@/components/shared/CookieConsent';
 import SiteAssistant from '@/components/shared/SiteAssistant';
+import RentalSideTab from '@/components/marketing/RentalSideTab';
 import JsonLd from '@/components/seo/JsonLd';
 import { organizationJsonLd, webSiteJsonLd } from '@/lib/seo/jsonld';
 import {
@@ -118,6 +119,8 @@ export default function RootLayout({
           {/* desativado temporariamente a pedido do cliente */}
           <CookieConsent />
           <SiteAssistant />
+          {/* Aba fixa à esquerda → /locacao (aluguel de capa sarcófago) */}
+          <RentalSideTab />
         </AppProvider>
       </body>
     </html>

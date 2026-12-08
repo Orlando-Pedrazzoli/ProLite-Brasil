@@ -16,6 +16,7 @@ import {
   Ticket,
   Image as ImageIcon,
   Store,
+  Luggage,
   Mail,
   LogOut,
   ExternalLink,
@@ -34,6 +35,7 @@ const menuItems = [
   { label: 'Fornecedores', href: '/admin/fornecedores', icon: Truck },
   { label: 'Cupons', href: '/admin/cupons', icon: Ticket },
   { label: 'Revendedores', href: '/admin/revendedores', icon: Store },
+  { label: 'Locação de capas', href: '/admin/locacao', icon: Luggage },
   { label: 'Newsletter', href: '/admin/newsletter', icon: Mail },
   { label: 'Banners', href: '/admin/configuracoes', icon: ImageIcon },
 ];
