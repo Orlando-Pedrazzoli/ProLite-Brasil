@@ -1,7 +1,6 @@
 import AnnouncementBar from '@/components/layout/AnnouncementBar';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import WhatsAppButton from '@/components/layout/WhatsAppButton';
 
 export default function ShopLayout({
   children,
@@ -14,7 +13,6 @@ export default function ShopLayout({
       <Navbar />
       {children}
       <Footer />
-      <WhatsAppButton />
     </>
   );
 }

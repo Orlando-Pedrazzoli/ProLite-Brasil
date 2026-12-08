@@ -12,7 +12,6 @@ import { getHomeNewArrivals } from '@/lib/home/getHomeProducts';
 import AnnouncementBar from '@/components/layout/AnnouncementBar';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import WhatsAppButton from '@/components/layout/WhatsAppButton';
 import HeroBanner from '@/components/home/HeroBanner';
 import ShopByCategory from '@/components/home/ShopByCategory';
 import CategoryBento from '@/components/home/CategoryBento';
@@ -61,7 +60,6 @@ export default async function Home() {
         <ReviewsCarousel />
       </main>
       <Footer />
-      <WhatsAppButton />
     </>
   );
 }

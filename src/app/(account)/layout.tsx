@@ -10,7 +10,6 @@ import { auth } from '@/lib/auth/config';
 import AnnouncementBar from '@/components/layout/AnnouncementBar';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import WhatsAppButton from '@/components/layout/WhatsAppButton';
 import AccountSidebar from '@/components/account/AccountSidebar';
 
 export const metadata: Metadata = {
@@ -38,7 +37,6 @@ export default async function AccountLayout({
         </div>
       </div>
       <Footer />
-      <WhatsAppButton />
     </>
   );
 }

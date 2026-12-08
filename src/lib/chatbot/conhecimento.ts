@@ -23,7 +23,7 @@ export const conhecimento: { pergunta: string; resposta: string }[] = [
   },
   {
     pergunta: 'Como falo com uma pessoa?',
-    resposta: `Pelo botão verde do WhatsApp, no número ${company.whatsappDisplay}, ou pelo e-mail ${company.email}. Esse WhatsApp não é automático: quem responde é a equipe.`,
+    resposta: `Pelo WhatsApp, no número ${company.whatsappDisplay}, ou pelo e-mail ${company.email}. O WhatsApp está no botão de atendimento do site (canto inferior direito) e no ícone verde no topo deste chat. Esse WhatsApp não é automático: quem responde é a equipe.`,
   },
   {
     pergunta: 'Como consulto a minha encomenda neste chat?',

@@ -46,7 +46,7 @@ E-commerce completo de equipamentos de surf inspirado na [OnlySurf](https://www.
 - [x] AnnouncementBar (barra laranja rotativa com 3 mensagens)
 - [x] Navbar (logo, busca, login, carrinho, menu categorias desktop + mobile)
 - [x] Footer (newsletter, 4 colunas de links, créditos Pedrazzoli Digital)
-- [x] WhatsAppButton (botão flutuante verde)
+- [x] Botão único de atendimento (assistente virtual + WhatsApp)
 - [x] HeroBanner carousel (puxa banners do DB, auto-play, setas, dots)
 - [x] BrandCarousel (grid 6 colunas, logos das marcas em destaque, grayscale hover)
 - [x] FeaturedProducts (secção reutilizável com carousel horizontal de ProductCards)
@@ -167,7 +167,7 @@ src\app\globals.css
 src\app\layout.tsx
 src\app\loading.tsx
 src\app\not-found.tsx
-src\app\page.tsx                           # Homepage com AnnouncementBar, Navbar, HeroBanner, BrandCarousel, FeaturedProducts, Footer, WhatsApp
+src\app\page.tsx                           # Homepage com AnnouncementBar, Navbar, HeroBanner, BrandCarousel, FeaturedProducts, Footer
 src\app\(auth)\layout.tsx
 src\app\(auth)\admin-login\page.tsx        # Admin login isolado
 src\app\(shop)\layout.tsx                  # Shop layout com Navbar + Footer
@@ -200,7 +200,6 @@ src\components\home\HeroBanner.tsx         # Banner carousel com aspect-[2.5/1]
 src\components\layout\AnnouncementBar.tsx  # Barra laranja rotativa
 src\components\layout\Footer.tsx           # Footer completo
 src\components\layout\Navbar.tsx           # Header + menu categorias
-src\components\layout\WhatsAppButton.tsx   # Botão flutuante
 src\components\product\ProductCard.tsx     # Card com carousel, badges, cores, tamanhos, favorito
 src\lib\auth\config.ts
 src\lib\auth\middleware.ts
@@ -315,7 +314,7 @@ Clone visual da [OnlySurf](https://www.onlysurf.com.br/) adaptado para Pro-Lite:
 - Secções de produtos com carousel horizontal (Destaque, Novidades)
 - ProductCard: imagem com carousel, badges, nome centrado, preço PIX em laranja, parcelas
 - Footer com newsletter, links, créditos
-- Botão WhatsApp flutuante
+- Botão único de atendimento (assistente virtual + WhatsApp)
 
 ---
 

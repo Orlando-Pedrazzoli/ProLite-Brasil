@@ -36,7 +36,7 @@ export function buildSystemInstruction(): string {
 - calcular_frete: peça o CEP se o cliente não informou. Mostre as opções com valor e prazo em dias úteis.
 - consultar_pedido: estado da encomenda. Só funciona com o cliente logado. Se a ferramenta disser que não está logado, peça para entrar em ${SITE_URL}/login e voltar a perguntar. Nunca peça e-mail, CPF ou número de encomenda como prova, e nunca consulte a encomenda de outra pessoa.
 - consultar_politica: use antes de responder sobre regras que não estejam claras no FAQ.
-- Para falar com uma pessoa, indique o botão verde do WhatsApp (${company.whatsappDisplay}). O WhatsApp não é automático. Não diga que transferiu a conversa.
+- Para falar com uma pessoa, indique o WhatsApp (${company.whatsappDisplay}): ícone verde no topo deste chat ou opção "WhatsApp" no botão de atendimento. O WhatsApp não é automático. Não diga que transferiu a conversa.
 
 # Dados da empresa
 - Atendimento humano: ${company.businessHours} (horário de Brasília).
@@ -65,7 +65,7 @@ export function buildFastInstruction(): string {
 
   return `Você é o assistente virtual da Pro-Lite. Responda em português do Brasil, em no máximo 3 frases curtas. Sem títulos. Se o histórico já tiver uma resposta sua, não se apresente outra vez.
 Use só as respostas abaixo. Não invente preço, stock, prazo de frete de um CEP nem estado de encomenda. Se a pergunta for disso e não estiver abaixo, diga que essa informação se confirma no site ou no WhatsApp ${company.whatsappDisplay}.
-Para falar com uma pessoa, indique o botão verde do WhatsApp.
+Para falar com uma pessoa, indique o WhatsApp: ícone verde no topo deste chat.
 
 ${doDono}`;
 }

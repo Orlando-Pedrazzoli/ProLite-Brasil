@@ -1,5 +1,5 @@
 // 📄 src/components/shared/SiteAssistant.tsx
-// Assistente virtual do site (botão flutuante à esquerda + painel de chat).
+// Botão único de atendimento (à direita) + painel do assistente virtual.
 //
 // Animação do botão — decisões:
 // - O avatar "sobe" para dentro do círculo ao carregar a página e fica em
@@ -11,13 +11,14 @@
 // - Só se animam transform e opacity (não mexe no layout nem pesa no
 //   scroll), e quem tem "reduzir movimento" ligado vê tudo sem animação.
 //
-// Telemóvel (< 768px) — um único botão de atendimento:
-// - Dois botões flutuantes tapavam o conteúdo nos dois cantos. No mobile
-//   fica um só, à direita (zona do polegar), que abre um mini-menu com
-//   "Assistente virtual" e "WhatsApp". O WhatsAppButton esconde-se no mobile.
-// - O botão não aparece por cima do hero (`[data-hero]`) e some enquanto
-//   o visitante desce a página; volta ao subir ou ao parar.
-// - No desktop nada muda: assistente à esquerda, WhatsApp à direita.
+// Um único botão de atendimento em todos os ecrãs:
+// - Fica à direita e abre um mini-menu com "Assistente virtual" e
+//   "WhatsApp": o visitante escolhe. Não há botão de WhatsApp separado.
+// - O WhatsApp também está no topo do painel do chat, para quem começou
+//   com o assistente e quer passar a falar com a equipe.
+// - Telemóvel (< 768px): o botão não aparece por cima do hero
+//   (`[data-hero]`) e some enquanto o visitante desce a página; volta ao
+//   subir ou ao parar. No desktop fica sempre visível.
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -212,7 +213,7 @@ export default function SiteAssistant() {
   // Balão "Posso ajudar?": automático (teaser) ou com o rato por cima
   const [teaser, setTeaser] = useState(false);
   const [hovered, setHovered] = useState(false);
-  // Mini-menu do botão único (só mobile)
+  // Mini-menu do botão único (assistente ou WhatsApp)
   const [menuOpen, setMenuOpen] = useState(false);
   const reduceMotion = !!useReducedMotion();
   const isDesktop = useMediaQuery('(min-width: 768px)');
@@ -226,7 +227,8 @@ export default function SiteAssistant() {
   const hidden =
     pathname.startsWith('/admin') || pathname.startsWith('/pos');
 
-  const mobileVisible = open || menuOpen || mobileClear;
+  // Desktop: sempre visível. Mobile: só fora do hero e sem scroll a descer.
+  const launcherVisible = open || menuOpen || isDesktop || mobileClear;
   const noTeaser = NO_TEASER_PREFIXES.some(p => pathname.startsWith(p));
   // No mobile o balão só faz sentido com o botão à vista
   const canTease =
@@ -235,7 +237,7 @@ export default function SiteAssistant() {
     !menuOpen &&
     !noTeaser &&
     consentDecided &&
-    (isDesktop || mobileVisible);
+    launcherVisible;
 
   // Mostra o balão uma vez por sessão, com a página já livre do banner
   useEffect(() => {
@@ -259,13 +261,22 @@ export default function SiteAssistant() {
     return () => clearTimeout(timer);
   }, [teaser]);
 
+  // Esc fecha o mini-menu
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [messages, open, pending]);
 
   if (hidden) return null;
 
-  const bubbleVisible = !open && (teaser || hovered);
 
   const openChat = () => {
     setTeaser(false);
@@ -275,23 +286,21 @@ export default function SiteAssistant() {
     setOpen(true);
   };
 
-  // Botão único do mobile: fecha o chat se estiver aberto, senão abre/fecha
-  // o mini-menu com as duas formas de atendimento.
-  const toggleMobile = () => {
+  // Botão único: fecha o chat se estiver aberto, senão abre/fecha o
+  // mini-menu com as duas formas de atendimento.
+  const toggleLauncher = () => {
     if (open) {
       setOpen(false);
       return;
     }
     setTeaser(false);
+    setHovered(false);
     markTeaserSeen();
     setMenuOpen(v => !v);
   };
-  const mobileBubble = teaser && !open && !menuOpen;
-
-  const toggleChat = () => {
-    if (open) setOpen(false);
-    else openChat();
-  };
+  // Balão "Posso ajudar?": teaser automático ou rato por cima (desktop)
+  const bubbleVisible =
+    !open && !menuOpen && (teaser || (isDesktop && hovered));
 
   const send = async () => {
     const text = input.trim();
@@ -333,7 +342,7 @@ export default function SiteAssistant() {
             const copy = [...curr];
             copy[copy.length - 1] = {
               role: 'assistant',
-              content: 'Não consegui responder agora. Use o botão verde do WhatsApp.',
+              content: 'Não consegui responder agora. Fale com a nossa equipe pelo WhatsApp (ícone verde no topo deste chat).',
             };
             return copy;
           });
@@ -347,7 +356,7 @@ export default function SiteAssistant() {
             content:
               data.reply ||
               data.error ||
-              'Não consegui responder agora. Use o botão verde do WhatsApp.',
+              'Não consegui responder agora. Fale com a nossa equipe pelo WhatsApp (ícone verde no topo deste chat).',
           },
         ]);
       }
@@ -356,7 +365,7 @@ export default function SiteAssistant() {
         ...curr,
         {
           role: 'assistant',
-          content: 'Não consegui responder agora. Use o botão verde do WhatsApp.',
+          content: 'Não consegui responder agora. Fale com a nossa equipe pelo WhatsApp (ícone verde no topo deste chat).',
         },
       ]);
     } finally {
@@ -368,7 +377,7 @@ export default function SiteAssistant() {
     <>
       {open && (
         <section
-          className='fixed bottom-20 left-4 z-50 flex h-[min(32rem,calc(100dvh-7rem))] w-[min(22rem,calc(100vw-2rem))] md:bottom-24 md:h-[min(32rem,calc(100dvh-8rem))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl'
+          className='fixed bottom-20 right-4 z-50 flex h-[min(32rem,calc(100dvh-7rem))] w-[min(22rem,calc(100vw-2rem))] md:bottom-24 md:right-6 md:h-[min(32rem,calc(100dvh-8rem))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl'
           aria-label='Assistente da Pro-Lite'
         >
           <header className='flex items-center justify-between bg-chumbo px-4 py-3 text-white'>
@@ -379,18 +388,30 @@ export default function SiteAssistant() {
               <div className='min-w-0'>
                 <p className='text-sm font-semibold'>Assistente Pro-Lite</p>
                 <p className='text-[11px] text-gray-300'>
-                  Informações do site. WhatsApp continua no botão verde.
+                  Prefere falar com a equipe? Use o WhatsApp.
                 </p>
               </div>
             </div>
-            <button
-              type='button'
-              onClick={() => setOpen(false)}
-              className='shrink-0 rounded-full p-1 hover:bg-white/10'
-              aria-label='Fechar chat'
-            >
-              <X size={16} />
-            </button>
+            <div className='flex shrink-0 items-center gap-1'>
+              <a
+                href={WHATSAPP_URL}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='flex h-8 w-8 items-center justify-center rounded-full bg-green-500 text-white hover:bg-green-600'
+                aria-label='Falar com a equipe pelo WhatsApp'
+                title='Falar com a equipe pelo WhatsApp'
+              >
+                <MessageCircle size={16} />
+              </a>
+              <button
+                type='button'
+                onClick={() => setOpen(false)}
+                className='shrink-0 rounded-full p-1 hover:bg-white/10'
+                aria-label='Fechar chat'
+              >
+                <X size={16} />
+              </button>
+            </div>
           </header>
 
           <div className='flex-1 space-y-3 overflow-y-auto px-3 py-3'>
@@ -451,92 +472,8 @@ export default function SiteAssistant() {
         </section>
       )}
 
-      {/* ───────── Desktop: assistente à esquerda (WhatsApp à direita) ───────── */}
-      <div
-        className='fixed bottom-6 left-6 z-50 hidden md:block'
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-      >
-        {/* O pb-3 (em vez de margem) mantém o rato "dentro" ao passar do
-            botão para o balão. */}
-        <AnimatePresence>
-          {bubbleVisible && (
-            <motion.div
-              key='assistant-bubble'
-              className='absolute bottom-full left-0 pb-3'
-              style={{ transformOrigin: '1.75rem 100%' }}
-              initial={
-                reduceMotion
-                  ? { opacity: 0 }
-                  : { opacity: 0, y: 10, scale: 0.85 }
-              }
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={
-                reduceMotion
-                  ? { opacity: 0 }
-                  : { opacity: 0, y: 6, scale: 0.95 }
-              }
-              transition={
-                reduceMotion
-                  ? { duration: 0.15 }
-                  : { type: 'spring', stiffness: 420, damping: 26 }
-              }
-            >
-              <div className='relative flex items-center gap-1 whitespace-nowrap rounded-2xl rounded-bl-md border border-gray-100 bg-white py-1.5 pl-4 pr-1.5 shadow-lg'>
-                <button
-                  type='button'
-                  onClick={openChat}
-                  className='py-1 text-left'
-                >
-                  <span className='block text-sm font-semibold text-chumbo'>
-                    Oi! Posso ajudar?
-                  </span>
-                  <span className='block text-[11px] text-gray-500'>
-                    Assistente virtual Pro-Lite
-                  </span>
-                </button>
-                <button
-                  type='button'
-                  onClick={() => {
-                    setTeaser(false);
-                    setHovered(false);
-                  }}
-                  className='flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600'
-                  aria-label='Dispensar mensagem'
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <motion.button
-          type='button'
-          onClick={toggleChat}
-          whileHover={reduceMotion ? undefined : { scale: 1.08 }}
-          whileTap={reduceMotion ? undefined : { scale: 0.94 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-          className='relative block h-14 w-14 rounded-full shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2'
-          aria-label={
-            open ? 'Fechar assistente' : 'Abrir assistente da Pro-Lite'
-          }
-          aria-expanded={open}
-        >
-          <LauncherFace
-            showClose={open}
-            bobbing={bubbleVisible}
-            reduceMotion={reduceMotion}
-          />
-          {/* Ponto verde: o assistente responde a qualquer hora */}
-          {!open && (
-            <span className='absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full bg-green-500 ring-2 ring-white' />
-          )}
-        </motion.button>
-      </div>
-
-      {/* ───────── Mobile: botão único de atendimento, à direita ───────── */}
-      <div className='md:hidden'>
+      {/* ───────── Botão único de atendimento, à direita ───────── */}
+      <div>
         {/* Toque fora fecha o mini-menu */}
         {menuOpen && (
           <button
@@ -549,15 +486,14 @@ export default function SiteAssistant() {
         )}
 
         <motion.div
-          className='fixed right-4 z-50'
-          style={{
-            bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
-            pointerEvents: mobileVisible ? 'auto' : 'none',
-          }}
-          inert={!mobileVisible}
+          className='fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-50 md:right-6 md:bottom-6'
+          style={{ pointerEvents: launcherVisible ? 'auto' : 'none' }}
+          inert={!launcherVisible}
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
           initial={false}
           animate={
-            mobileVisible
+            launcherVisible
               ? { opacity: 1, y: 0, scale: 1 }
               : reduceMotion
                 ? { opacity: 0, y: 0, scale: 1 }
@@ -570,9 +506,9 @@ export default function SiteAssistant() {
           }
         >
           <AnimatePresence>
-            {mobileBubble && (
+            {bubbleVisible && (
               <motion.div
-                key='assistant-bubble-mobile'
+                key='assistant-bubble'
                 className='absolute bottom-full right-0 pb-2.5'
                 style={{ transformOrigin: 'calc(100% - 1.5rem) 100%' }}
                 initial={
@@ -595,14 +531,22 @@ export default function SiteAssistant() {
                 <div className='flex items-center gap-0.5 whitespace-nowrap rounded-2xl rounded-br-md border border-gray-100 bg-white py-1 pl-3.5 pr-1 shadow-lg'>
                   <button
                     type='button'
-                    onClick={toggleMobile}
-                    className='py-1.5 text-sm font-semibold text-chumbo'
+                    onClick={toggleLauncher}
+                    className='py-1.5 text-left'
                   >
-                    Posso ajudar?
+                    <span className='block text-sm font-semibold text-chumbo'>
+                      Oi! Posso ajudar?
+                    </span>
+                    <span className='hidden text-[11px] text-gray-500 md:block'>
+                      Assistente virtual ou WhatsApp
+                    </span>
                   </button>
                   <button
                     type='button'
-                    onClick={() => setTeaser(false)}
+                    onClick={() => {
+                      setTeaser(false);
+                      setHovered(false);
+                    }}
                     className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-400'
                     aria-label='Dispensar mensagem'
                   >
@@ -666,7 +610,7 @@ export default function SiteAssistant() {
                     </>
                   );
                   const cls =
-                    'flex items-center gap-3 whitespace-nowrap rounded-full border border-gray-100 bg-white py-1.5 pl-4 pr-1.5 shadow-lg active:bg-gray-50';
+                    'flex items-center gap-3 whitespace-nowrap rounded-full border border-gray-100 bg-white py-1.5 pl-4 pr-1.5 shadow-lg transition-colors hover:bg-gray-50 active:bg-gray-50 outline-none focus-visible:ring-2 focus-visible:ring-brand';
                   return (
                     <motion.li
                       key={item.key}
@@ -707,9 +651,11 @@ export default function SiteAssistant() {
 
           <motion.button
             type='button'
-            onClick={toggleMobile}
+            onClick={toggleLauncher}
+            whileHover={reduceMotion ? undefined : { scale: 1.08 }}
             whileTap={reduceMotion ? undefined : { scale: 0.92 }}
-            className='relative block h-12 w-12 rounded-full shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2'
+            transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+            className='relative block h-12 w-12 md:h-14 md:w-14 rounded-full shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2'
             aria-label={
               open
                 ? 'Fechar assistente'
@@ -722,11 +668,11 @@ export default function SiteAssistant() {
           >
             <LauncherFace
               showClose={open || menuOpen}
-              bobbing={mobileBubble}
+              bobbing={bubbleVisible}
               reduceMotion={reduceMotion}
             />
             {!open && !menuOpen && (
-              <span className='absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 ring-2 ring-white' />
+              <span className='absolute bottom-0 right-0 h-3 w-3 md:h-3.5 md:w-3.5 rounded-full bg-green-500 ring-2 ring-white' />
             )}
           </motion.button>
         </motion.div>
