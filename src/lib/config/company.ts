@@ -15,8 +15,8 @@ export const company = {
   // ⚠️ CONFIRMAR COM O MAURÍCIO: telefone fixo do cadastro da Receita e
   // celular/WhatsApp listado no Reclame Aqui da Mãos Acessórios.
   phone: '(11) 2294-6300',
-  whatsappDisplay: '(11) 96243-5701',
-  whatsapp: '5511962435701',
+  whatsappDisplay: '(11) 99582-2022',
+  whatsapp: '5511995822022',
   address: {
     street: 'Rua Dom Andrés Lamas',
     number: '57',

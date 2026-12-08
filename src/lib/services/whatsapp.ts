@@ -1,4 +1,4 @@
-const WHATSAPP_NUMBER = process.env.WHATSAPP_NUMBER || '5511999999999';
+const WHATSAPP_NUMBER = process.env.WHATSAPP_NUMBER || '5511995822022';
 
 export function getWhatsAppLink(message?: string): string {
   const encoded = message ? encodeURIComponent(message) : '';
