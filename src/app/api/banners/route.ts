@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db/connect';
 import Banner from '@/lib/models/Banner';
+import { requireAdminGuard } from '@/lib/auth/guards';
 
 // GET — list banners (optional filter by position)
 export async function GET(request: NextRequest) {
@@ -41,6 +42,9 @@ export async function GET(request: NextRequest) {
 
 // POST — create banner
 export async function POST(request: NextRequest) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const body = await request.json();

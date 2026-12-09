@@ -3,6 +3,7 @@ import connectDB from '@/lib/db/connect';
 import Product from '@/lib/models/Product';
 import Category from '@/lib/models/Category';
 import Brand from '@/lib/models/Brand';
+import { PRODUCT_PUBLIC_EXCLUDE } from '@/lib/products/privateFields';
 
 // Force model registration for populate
 const _deps = [Category, Brand];
@@ -17,6 +18,7 @@ export async function GET(
     const { slug } = await params;
 
     const product = await Product.findOne({ slug, isActive: true })
+      .select(PRODUCT_PUBLIC_EXCLUDE)
       .populate('category', 'name slug')
       .populate('brand', 'name slug logo')
       .lean();

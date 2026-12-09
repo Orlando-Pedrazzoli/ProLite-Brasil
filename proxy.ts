@@ -4,14 +4,17 @@ import type { NextRequest } from 'next/server';
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Admin routes — check for auth cookie
-  if (pathname.startsWith('/admin')) {
+  // Admin / PDV — sem cookie de sessão vai para o login normal da loja.
+  // (A verificação de role admin é feita no layout e nas APIs.)
+  if (pathname.startsWith('/admin') || pathname.startsWith('/pos')) {
     const token =
       request.cookies.get('authjs.session-token') ||
       request.cookies.get('__Secure-authjs.session-token');
 
     if (!token) {
-      return NextResponse.redirect(new URL('/admin-login', request.url));
+      const url = new URL('/login', request.url);
+      url.searchParams.set('callbackUrl', pathname);
+      return NextResponse.redirect(url);
     }
   }
 
@@ -37,6 +40,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     '/admin/:path*',
+    '/pos/:path*',
     '/minha-conta/:path*',
     '/meus-pedidos/:path*',
     '/enderecos/:path*',

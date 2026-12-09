@@ -6,6 +6,7 @@ import {
   isDuplicateKeyError,
   normalizeCategoryInput,
 } from '@/lib/categories/payload';
+import { requireAdminGuard } from '@/lib/auth/guards';
 
 // GET — single category
 export async function GET(
@@ -39,6 +40,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const { id } = await params;
@@ -98,6 +102,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const { id } = await params;

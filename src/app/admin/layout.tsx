@@ -1,15 +1,19 @@
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import AdminHeader from '@/components/admin/AdminHeader';
+import { requireAdminPage } from '@/lib/auth/requireAdminPage';
 
 export const metadata = {
   title: 'Admin',
 };
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Só admins entram no painel (antes bastava ter qualquer sessão).
+  await requireAdminPage('/admin');
+
   return (
     <div className='flex min-h-screen bg-gray-100'>
       <AdminSidebar />

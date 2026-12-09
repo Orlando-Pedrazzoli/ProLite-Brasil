@@ -139,6 +139,11 @@ export default function Navbar() {
 
   const isLoggedIn = !!session?.user;
   const firstName = session?.user?.name?.split(' ')[0] || '';
+  // Admin entra pelo login normal e vê o atalho para o painel no lugar
+  // de "Minha Conta".
+  const isAdmin =
+    (session?.user as { role?: string } | undefined)?.role === 'admin';
+  const accountHref = isAdmin ? '/admin' : '/minha-conta';
 
   useEffect(() => {
     const fetchCatalog = async () => {
@@ -306,7 +311,7 @@ export default function Navbar() {
 
               {isLoggedIn ? (
                 <Link
-                  href='/minha-conta'
+                  href={accountHref}
                   className='hidden sm:flex items-center gap-2 text-sm text-gray-600 hover:text-brand transition-colors'
                 >
                   <div className='w-8 h-8 bg-brand text-white rounded-full flex items-center justify-center text-xs font-bold'>
@@ -314,7 +319,9 @@ export default function Navbar() {
                   </div>
                   <div className='hidden lg:block'>
                     <p className='text-xs text-gray-400'>Olá, {firstName}!</p>
-                    <p className='font-medium text-xs'>MINHA CONTA</p>
+                    <p className='font-medium text-xs'>
+                      {isAdmin ? 'PAINEL ADMIN' : 'MINHA CONTA'}
+                    </p>
                   </div>
                 </Link>
               ) : (
@@ -466,7 +473,7 @@ export default function Navbar() {
             {isLoggedIn && (
               <div className='p-4 border-b border-gray-100 bg-brand-50'>
                 <Link
-                  href='/minha-conta'
+                  href={accountHref}
                   onClick={() => setMobileMenuOpen(false)}
                   className='flex items-center gap-3'
                 >
@@ -477,7 +484,9 @@ export default function Navbar() {
                     <p className='text-sm font-medium text-gray-900'>
                       Olá, {firstName}!
                     </p>
-                    <p className='text-xs text-brand'>Minha Conta</p>
+                    <p className='text-xs text-brand'>
+                      {isAdmin ? 'Painel Admin' : 'Minha Conta'}
+                    </p>
                   </div>
                 </Link>
               </div>

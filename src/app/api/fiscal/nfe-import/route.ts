@@ -7,6 +7,7 @@ import Supplier from '@/lib/models/Supplier';
 import { parseNfeXml } from '@/lib/services/nfeParser';
 import { company } from '@/lib/config/company';
 import type { IInboundInvoiceItem } from '@/lib/types';
+import { requireAdminGuard } from '@/lib/auth/guards';
 
 const _deps = [Product, Supplier];
 void _deps;
@@ -17,6 +18,9 @@ const STORE_CNPJ = company.cnpj.replace(/\D/g, '');
 // GET — Listar notas de entrada (mais recentes primeiro)
 // ═══════════════════════════════════════════════════════════════
 export async function GET(request: NextRequest) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const { searchParams } = new URL(request.url);
@@ -55,6 +59,9 @@ export async function GET(request: NextRequest) {
 // Body JSON: { xml: string }
 // ═══════════════════════════════════════════════════════════════
 export async function POST(request: NextRequest) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const body = await request.json();

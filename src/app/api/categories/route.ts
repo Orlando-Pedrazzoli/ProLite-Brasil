@@ -7,6 +7,7 @@ import {
   isDuplicateKeyError,
   normalizeCategoryInput,
 } from '@/lib/categories/payload';
+import { requireAdminGuard } from '@/lib/auth/guards';
 
 // GET — list all categories
 export async function GET() {
@@ -27,6 +28,9 @@ export async function GET() {
 
 // POST — create category
 export async function POST(request: NextRequest) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const body = (await request.json()) as Record<string, unknown>;

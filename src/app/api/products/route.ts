@@ -6,6 +6,8 @@ import Brand from '@/lib/models/Brand';
 import Supplier from '@/lib/models/Supplier';
 import { indexNow } from '@/lib/seo/indexnow';
 import { resolveProductSort } from '@/lib/products/order';
+import { PRODUCT_PUBLIC_EXCLUDE } from '@/lib/products/privateFields';
+import { requireAdminGuard } from '@/lib/auth/guards';
 
 const _deps = [Category, Brand, Supplier];
 void _deps;
@@ -72,6 +74,14 @@ export async function GET(request: NextRequest) {
     const context: ProductContext = adminLegacy
       ? 'admin'
       : (contextParam ?? 'online');
+
+    // Contextos internos (admin / PDV) devolvem rascunhos, custo de revenda
+    // e fornecedor — só para admin autenticado. Antes ?context=admin
+    // respondia a qualquer visitante.
+    if (context !== 'online') {
+      const guard = await requireAdminGuard();
+      if (guard.response) return guard.response;
+    }
 
     const isActiveParam = searchParams.get('isActive');
     const isFeatured = searchParams.get('isFeatured');
@@ -160,35 +170,45 @@ export async function GET(request: NextRequest) {
       if (isActiveParam === 'false') filter.isActive = false;
     }
 
-    if (isAvailableInStoreParam === 'true') filter.isAvailableInStore = true;
-    if (isAvailableInStoreParam === 'false') filter.isAvailableInStore = false;
-    if (isPublishedOnlineParam === 'true') filter.isPublishedOnline = true;
-    if (isPublishedOnlineParam === 'false') filter.isPublishedOnline = false;
+    // Filtros internos — ignorados na loja (antes ?isPublishedOnline=false
+    // sobrepunha-se ao filtro da loja e listava rascunhos publicamente).
+    if (context !== 'online') {
+      if (isAvailableInStoreParam === 'true') filter.isAvailableInStore = true;
+      if (isAvailableInStoreParam === 'false') filter.isAvailableInStore = false;
+      if (isPublishedOnlineParam === 'true') filter.isPublishedOnline = true;
+      if (isPublishedOnlineParam === 'false') filter.isPublishedOnline = false;
 
-    if (completionStatus) {
-      filter.completionStatus = completionStatus;
+      if (completionStatus) {
+        filter.completionStatus = completionStatus;
+      }
+
+      if (lowStock) {
+        filter.stock = { $gt: 0, $lte: LOW_STOCK_THRESHOLD };
+      } else if (outOfStock) {
+        filter.stock = 0;
+      }
     }
 
-    if (lowStock) {
-      filter.stock = { $gt: 0, $lte: LOW_STOCK_THRESHOLD };
-    } else if (outOfStock) {
-      filter.stock = 0;
-    }
+    let query = Product.find(filter)
+      .populate('category', 'name slug')
+      .populate({
+        path: 'subcategory',
+        select: 'name slug',
+        match: { _id: { $exists: true } },
+      })
+      .populate('brand', 'name slug logo');
+    // Loja: sem custo de revenda nem fornecedor. Admin/PDV: tudo.
+    query =
+      context === 'online'
+        ? query.select(PRODUCT_PUBLIC_EXCLUDE)
+        : query.populate({
+            path: 'supplier',
+            select: 'name slug',
+            match: { _id: { $exists: true } },
+          });
 
     const [products, total] = await Promise.all([
-      Product.find(filter)
-        .populate('category', 'name slug')
-        .populate({
-          path: 'subcategory',
-          select: 'name slug',
-          match: { _id: { $exists: true } },
-        })
-        .populate('brand', 'name slug logo')
-        .populate({
-          path: 'supplier',
-          select: 'name slug',
-          match: { _id: { $exists: true } },
-        })
+      query
         .sort(sort)
         .skip(skip)
         .limit(limit)
@@ -217,6 +237,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const rawBody = await request.json();

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db/connect';
 import Brand from '@/lib/models/Brand';
+import { requireAdminGuard } from '@/lib/auth/guards';
 
 // GET — list all brands
 export async function GET() {
@@ -19,6 +20,9 @@ export async function GET() {
 
 // POST — create brand
 export async function POST(request: NextRequest) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const body = await request.json();

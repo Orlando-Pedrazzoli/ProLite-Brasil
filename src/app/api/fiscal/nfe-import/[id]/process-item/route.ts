@@ -5,6 +5,7 @@ import InboundInvoice from '@/lib/models/InboundInvoice';
 import Product from '@/lib/models/Product';
 import Category from '@/lib/models/Category';
 import Brand from '@/lib/models/Brand';
+import { requireAdminGuard } from '@/lib/auth/guards';
 
 const _deps = [Category, Brand];
 void _deps;
@@ -38,6 +39,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const { id } = await params;

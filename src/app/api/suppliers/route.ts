@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db/connect';
 import Supplier from '@/lib/models/Supplier';
+import { requireAdminGuard } from '@/lib/auth/guards';
 
 function generateSlug(text: string): string {
   return text
@@ -12,6 +13,9 @@ function generateSlug(text: string): string {
 }
 
 export async function GET(request: NextRequest) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
 
@@ -46,6 +50,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = await requireAdminGuard();
+  if (guard.response) return guard.response;
+
   try {
     await connectDB();
     const body = await request.json();

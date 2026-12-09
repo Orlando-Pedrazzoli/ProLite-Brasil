@@ -45,6 +45,18 @@ function GoogleIcon() {
 
 type Mode = 'login' | 'forgot-email' | 'forgot-reset';
 
+// Depois do login, /login/continuar decide o destino pela role da sessão
+// (admin → painel; cliente → minha conta), preservando o ?callbackUrl.
+function continueUrl(): string {
+  const cb =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('callbackUrl')
+      : null;
+  return cb
+    ? `/login/continuar?callbackUrl=${encodeURIComponent(cb)}`
+    : '/login/continuar';
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('login');
@@ -71,8 +83,8 @@ export default function LoginPage() {
   const handleGoogleSignIn = () => {
     setGoogleLoading(true);
     // Fluxo OAuth com redirect completo — o NextAuth leva ao Google e
-    // volta para /minha-conta após o callback.
-    signIn('google', { redirectTo: '/minha-conta' });
+    // volta para /login/continuar (admin → painel, cliente → minha conta).
+    signIn('google', { redirectTo: continueUrl() });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -97,7 +109,7 @@ export default function LoginPage() {
         }
       } else {
         toast.success('Login efetuado com sucesso!');
-        router.push('/minha-conta');
+        router.replace(continueUrl());
       }
     } catch {
       toast.error('Erro ao fazer login');
@@ -198,7 +210,7 @@ export default function LoginPage() {
         setPassword('');
       } else {
         toast.success('Senha redefinida — você já está logado!');
-        router.push('/minha-conta');
+        router.replace(continueUrl());
       }
     } catch {
       toast.error('Erro ao redefinir a senha.');

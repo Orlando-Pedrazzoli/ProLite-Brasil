@@ -3,6 +3,7 @@ import connectDB from '@/lib/db/connect';
 import Product from '@/lib/models/Product';
 import Category from '@/lib/models/Category';
 import Brand from '@/lib/models/Brand';
+import { PRODUCT_PUBLIC_EXCLUDE } from '@/lib/products/privateFields';
 
 const _deps = [Category, Brand];
 void _deps;
@@ -31,6 +32,8 @@ export async function GET(request: NextRequest) {
 
     const filter: Record<string, unknown> = {
       isActive: true,
+      // só o que está publicado na loja (antes a busca devolvia rascunhos)
+      isPublishedOnline: true,
       isMainVariant: true,
       $or: [
         { name: { $regex: q, $options: 'i' } },
@@ -54,6 +57,7 @@ export async function GET(request: NextRequest) {
 
     const [products, total] = await Promise.all([
       Product.find(filter)
+        .select(PRODUCT_PUBLIC_EXCLUDE)
         .populate('category', 'name slug')
         .populate('brand', 'name slug logo')
         .sort(sort)
