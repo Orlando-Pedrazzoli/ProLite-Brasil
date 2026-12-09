@@ -67,7 +67,9 @@ export function familyBaseName(
       const bareNumber = /^\d+([.,]\d+)?$/.test(v);
       const pattern = bareNumber
         ? `(^|[\\s(\\-–—/])${escapeRegex(v)}["”″'’′]*\\s*$`
-        : `(^|[\\s(\\-–—/])${escapeRegex(v)}["”″'’′]*(?=$|[\\s)\\-–—,])`;
+        : // depois do tamanho só espaço, fim, ")" ou "," — um hífen colado
+          // faz parte do modelo ("G-Bomb" com tamanho G, "E-Bomb"…)
+          `(^|[\\s(\\-–—/])${escapeRegex(v)}["”″'’′]*(?=$|[\\s),])`;
       base = base.replace(new RegExp(pattern, 'gi'), '$1 ');
     }
   }
