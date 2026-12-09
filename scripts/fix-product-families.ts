@@ -57,12 +57,24 @@ async function main() {
   const changes: { row: Row; from: string; to: string }[] = [];
   const finalFamily = new Map<string, Row[]>();
 
+  // 1.ª passagem: família derivada de cada produto
+  const derivedOf = new Map<string, string>();
+  const derivedCount = new Map<string, number>();
+  for (const p of products) {
+    const d = deriveFamilySlug(p.name, p.color, p.size) || p.productFamily || '';
+    derivedOf.set(String(p._id), d);
+    if (d) derivedCount.set(d, (derivedCount.get(d) ?? 0) + 1);
+  }
+
+  // 2.ª passagem: só muda quando isso JUNTA o produto a outros (corrigir é
+  // agrupar variantes) — um produto sozinho mantém a família que já tem.
   for (const p of products) {
     const current = p.productFamily || '';
-    const derived = deriveFamilySlug(p.name, p.color, p.size) || current;
-    if (derived && derived !== current) changes.push({ row: p, from: current, to: derived });
-    const fam = derived || current;
-    if (fam) finalFamily.set(fam, [...(finalFamily.get(fam) ?? []), p]);
+    const derived = derivedOf.get(String(p._id)) || '';
+    const merges = (derivedCount.get(derived) ?? 0) > 1;
+    const target = derived && derived !== current && (merges || !current) ? derived : current;
+    if (target !== current) changes.push({ row: p, from: current, to: target });
+    if (target) finalFamily.set(target, [...(finalFamily.get(target) ?? []), p]);
   }
 
   console.log(`\n${products.length} produtos analisados · ${changes.length} com família a corrigir\n`);

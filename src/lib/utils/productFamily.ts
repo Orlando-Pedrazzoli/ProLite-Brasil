@@ -62,10 +62,13 @@ export function familyBaseName(
     const s = stripAccents(size.trim());
     const variants = new Set([s, s.replace(/["”″]+$/, ''), s.replace(/['’′"”″]/g, '')]);
     for (const v of [...variants].filter(Boolean).sort((a, b) => b.length - a.length)) {
-      base = base.replace(
-        new RegExp(`(^|[\\s(\\-–—/])${escapeRegex(v)}["”″'’′]*(?=$|[\\s)\\-–—,])`, 'gi'),
-        '$1 ',
-      );
+      // Número "nu" (sem aspas/unidade, ex. 5 ou 12) só sai no FIM do nome —
+      // no meio faz parte do modelo ("Leash PL 5 / 4 mm", "Leash PL 12 / …").
+      const bareNumber = /^\d+([.,]\d+)?$/.test(v);
+      const pattern = bareNumber
+        ? `(^|[\\s(\\-–—/])${escapeRegex(v)}["”″'’′]*\\s*$`
+        : `(^|[\\s(\\-–—/])${escapeRegex(v)}["”″'’′]*(?=$|[\\s)\\-–—,])`;
+      base = base.replace(new RegExp(pattern, 'gi'), '$1 ');
     }
   }
 
