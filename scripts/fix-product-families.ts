@@ -57,22 +57,52 @@ async function main() {
   const changes: { row: Row; from: string; to: string }[] = [];
   const finalFamily = new Map<string, Row[]>();
 
-  // 1.ª passagem: família derivada de cada produto
-  const derivedOf = new Map<string, string>();
-  const derivedCount = new Map<string, number>();
+  // Regras (v2 — conservadoras, para catálogos com famílias antigas):
+  //  1. NUNCA parte uma família existente: se os membros de uma família
+  //     derivam para destinos diferentes (ex.: cor escrita em inglês no
+  //     nome e em português no campo cor), a família fica como está e é
+  //     listada como "a rever".
+  //  2. Só mexe quando JUNTA famílias diferentes (ou um produto sem
+  //     família) no mesmo destino derivado. Famílias já coerentes não são
+  //     renomeadas, mesmo que o slug antigo seja feio.
+  const derivedOf = (p: Row) =>
+    deriveFamilySlug(p.name, p.color, p.size) || p.productFamily || '';
+
+  // 1) destino de cada família atual (ou null se se partiria)
+  const byCurrent = new Map<string, Row[]>();
+  const loose: Row[] = []; // produtos sem família
   for (const p of products) {
-    const d = deriveFamilySlug(p.name, p.color, p.size) || p.productFamily || '';
-    derivedOf.set(String(p._id), d);
-    if (d) derivedCount.set(d, (derivedCount.get(d) ?? 0) + 1);
+    if (p.productFamily) {
+      byCurrent.set(p.productFamily, [...(byCurrent.get(p.productFamily) ?? []), p]);
+    } else loose.push(p);
+  }
+  const targetOfFamily = new Map<string, string | null>();
+  const toReview: { family: string; targets: string[] }[] = [];
+  for (const [fam, rows] of byCurrent) {
+    const targets = [...new Set(rows.map(derivedOf).filter(Boolean))];
+    if (targets.length === 1) targetOfFamily.set(fam, targets[0]);
+    else {
+      targetOfFamily.set(fam, null);
+      if (targets.length > 1) toReview.push({ family: fam, targets });
+    }
   }
 
-  // 2.ª passagem: só muda quando isso JUNTA o produto a outros (corrigir é
-  // agrupar variantes) — um produto sozinho mantém a família que já tem.
+  // 2) destinos que juntam mais de uma origem (famílias ou soltos)
+  const sources = new Map<string, Set<string>>();
+  for (const [fam, t] of targetOfFamily) {
+    if (t) sources.set(t, (sources.get(t) ?? new Set()).add(`f:${fam}`));
+  }
+  for (const p of loose) {
+    const t = derivedOf(p);
+    if (t) sources.set(t, (sources.get(t) ?? new Set()).add(`p:${p._id}`));
+  }
+  const merges = (t: string | null | undefined) =>
+    !!t && (sources.get(t)?.size ?? 0) > 1;
+
   for (const p of products) {
     const current = p.productFamily || '';
-    const derived = derivedOf.get(String(p._id)) || '';
-    const merges = (derivedCount.get(derived) ?? 0) > 1;
-    const target = derived && derived !== current && (merges || !current) ? derived : current;
+    const t = current ? targetOfFamily.get(current) : derivedOf(p);
+    const target = merges(t) ? (t as string) : current;
     if (target !== current) changes.push({ row: p, from: current, to: target });
     if (target) finalFamily.set(target, [...(finalFamily.get(target) ?? []), p]);
   }
@@ -85,11 +115,20 @@ async function main() {
     );
   }
 
+  if (toReview.length) {
+    console.log('\nFamílias mantidas como estão (os nomes dos membros não batem — rever no admin se quiser):');
+    for (const r of toReview.sort((a, b) => a.family.localeCompare(b.family))) {
+      console.log(`  ${r.family}  ←  ${r.targets.join('  |  ')}`);
+    }
+  }
+
   // Famílias resultantes com mais de uma cor (o que passará a aparecer
   // como miniaturas) e avisos de várias variantes "principais" publicadas
-  console.log('\nFamílias com várias variantes após a correção:');
+  // Só as famílias afetadas pela correção (as outras ficam iguais)
+  const touched = new Set(changes.map(c => c.to));
+  console.log('\nFamílias que mudam com a correção:');
   for (const [fam, rows] of [...finalFamily.entries()].sort()) {
-    if (rows.length < 2) continue;
+    if (rows.length < 2 || !touched.has(fam)) continue;
     const colors = [...new Set(rows.map(r => r.color).filter(Boolean))];
     const mainsPub = rows.filter(r => r.isMainVariant && r.isPublishedOnline).length;
     console.log(
