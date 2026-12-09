@@ -28,7 +28,7 @@ import {
 import toast from 'react-hot-toast';
 import { formatCurrency } from '@/lib/utils/formatCurrency';
 import { compareSizes } from '@/lib/utils/sizeOrder';
-import { colorKey } from '@/lib/utils/variants';
+import { colorKey, firstImage } from '@/lib/utils/variants';
 import { cardImage } from '@/lib/utils/cardImage';
 import {
   calculateInstallments,
@@ -256,9 +256,11 @@ export default function ProductDetailPage({
         key,
         target: pick,
         label: pick.color || members.find(m => m.color)?.color || '',
+        // 1ª imagem da variante escolhida para essa cor (fallback: qualquer
+        // membro da cor com imagem)
         image:
-          members.find(m => m.thumbnail)?.thumbnail ||
-          members.find(m => m.images?.length)?.images[0],
+          firstImage(pick) ||
+          members.map(m => firstImage(m)).find(Boolean),
         soldOut: members.every(m => m.stock <= 0),
       };
     });

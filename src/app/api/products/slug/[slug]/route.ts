@@ -35,6 +35,8 @@ export async function GET(
       familyProducts = await Product.find({
         productFamily: product.productFamily,
         isActive: true,
+        // Só variantes publicadas (+ o próprio produto, mesmo em pré-visualização)
+        $or: [{ isPublishedOnline: true }, { _id: product._id }],
       })
         .select(
           'name slug price compareAtPrice images thumbnail variantType color colorCode colorCode2 size isMainVariant stock',

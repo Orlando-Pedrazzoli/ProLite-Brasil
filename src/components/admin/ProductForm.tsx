@@ -20,6 +20,7 @@ import QuickBrandModal from './QuickBrandModal';
 import QuickCategoryModal from './QuickCategoryModal';
 import { prepareImageUpload } from '@/lib/utils/prepareImageUpload';
 import ProductCardPreview from './ProductCardPreview';
+import { deriveFamilySlug } from '@/lib/utils/productFamily';
 
 // ═══════════════════════════════════════════════════════════════
 // CONSTANTES GERAIS
@@ -525,6 +526,22 @@ export default function ProductForm({ mode, initialData }: ProductFormProps) {
   const [isMainVariant, setIsMainVariant] = useState(
     initialData?.isMainVariant ?? true,
   );
+  const [existingFamilies, setExistingFamilies] = useState<
+    { slug: string; count: number; sample: string; colors: string[] }[]
+  >([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/products/families')
+      .then(res => res.json())
+      .then(data => {
+        if (!cancelled && data.success) setExistingFamilies(data.families);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const completion = evaluateCompletion(form);
 
@@ -870,16 +887,15 @@ export default function ProductForm({ mode, initialData }: ProductFormProps) {
     }
     familyFields.size = activeSize ? sizeValue.trim() : '';
 
+    // Família automática: nome sem cor/tamanho (e sem parênteses/separadores
+    // que sobravam — ex. "Deck Mad Wax ( Preto/Verde)" → "deck-mad-wax").
     if (!productFamily.trim() && (activeColor || activeSize)) {
-      let baseName = form.name;
-      if (activeColor)
-        baseName = baseName.replace(new RegExp(color, 'gi'), '').trim();
-      if (activeSize) {
-        const esc = sizeValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        baseName = baseName.replace(new RegExp(esc, 'gi'), '').trim();
-      }
-      baseName = baseName.replace(/\s*[-–—]\s*$/, '').trim();
-      if (baseName) familyFields.productFamily = generateSlug(baseName);
+      const derived = deriveFamilySlug(
+        form.name,
+        activeColor ? color : '',
+        activeSize ? sizeValue : '',
+      );
+      if (derived) familyFields.productFamily = derived;
     }
 
     const payload = {
@@ -1972,14 +1988,61 @@ export default function ProductForm({ mode, initialData }: ProductFormProps) {
             </label>
             <input
               type='text'
+              list='product-families'
               value={productFamily}
               onChange={e => setProductFamily(e.target.value)}
               placeholder='Ex: Prancha Xanadu (deixe em branco para gerar automaticamente)'
               className='w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand'
             />
-            <p className='text-xs text-gray-400 mt-1'>
-              Produtos com o mesmo nome de família serão agrupados
-            </p>
+            <datalist id='product-families'>
+              {existingFamilies.map(f => (
+                <option key={f.slug} value={f.slug}>
+                  {`${f.sample} — ${f.count} variante${f.count > 1 ? 's' : ''}${
+                    f.colors.length ? ` (${f.colors.join(', ')})` : ''
+                  }`}
+                </option>
+              ))}
+            </datalist>
+            {(() => {
+              const resolved = productFamily.trim()
+                ? generateSlug(productFamily)
+                : (hasColor && color.trim()) || (hasSize && sizeValue.trim())
+                  ? deriveFamilySlug(
+                      form.name,
+                      hasColor ? color : '',
+                      hasSize ? sizeValue : '',
+                    )
+                  : '';
+              if (!resolved) {
+                return (
+                  <p className='text-xs text-gray-400 mt-1'>
+                    Produtos com o mesmo nome de família serão agrupados
+                    (cores viram miniaturas no card e na página do produto)
+                  </p>
+                );
+              }
+              const match = existingFamilies.find(f => f.slug === resolved);
+              return (
+                <p className='text-xs mt-1'>
+                  <span className='text-gray-500'>Família ao salvar: </span>
+                  <code className='rounded bg-gray-100 px-1 py-0.5 text-gray-800'>
+                    {resolved}
+                  </code>{' '}
+                  {match ? (
+                    <span className='text-green-700'>
+                      ✓ agrupa com {match.count} produto
+                      {match.count > 1 ? 's' : ''} existente
+                      {match.count > 1 ? 's' : ''}
+                    </span>
+                  ) : (
+                    <span className='text-amber-700'>
+                      ⚠ família nova — se este produto é outra cor/tamanho de
+                      um existente, escolha a família na lista
+                    </span>
+                  )}
+                </p>
+              );
+            })()}
           </div>
 
           {/* COR */}

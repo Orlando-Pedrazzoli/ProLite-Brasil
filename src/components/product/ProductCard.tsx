@@ -23,7 +23,7 @@ import {
 import { useCart } from '@/lib/context/CartProvider';
 import { useWishlist } from '@/lib/context/WishlistProvider';
 import { compareSizes } from '@/lib/utils/sizeOrder';
-import { colorKey } from '@/lib/utils/variants';
+import { colorKey, firstImage } from '@/lib/utils/variants';
 import { cardImage } from '@/lib/utils/cardImage';
 
 interface ProductCardProps {
@@ -127,10 +127,14 @@ export default function ProductCard({
 
   const displayed = activeVariant || selfSibling;
   const hasFamily = familySiblings.length > 1;
-  const variants = useMemo(
-    () => (hasFamily ? familySiblings : [selfSibling]),
-    [hasFamily, familySiblings, selfSibling],
-  );
+  const variants = useMemo(() => {
+    if (!hasFamily) return [selfSibling];
+    // garante que a própria variante do card está na lista (ex.: em
+    // pré-visualização/cache antigo da API de família)
+    return familySiblings.some(s => s._id === selfSibling._id)
+      ? familySiblings
+      : [selfSibling, ...familySiblings];
+  }, [hasFamily, familySiblings, selfSibling]);
 
   // ═══ Cores: 1 entrada por cor (a variante com stock / principal primeiro) ═══
   const colorGroups = useMemo(() => {
@@ -165,7 +169,7 @@ export default function ProductCard({
   const showColorThumbs = hasFamily || colorGroups.length > 1;
 
   const images = displayed.images ?? [];
-  const mainImage = displayed.thumbnail || images[0];
+  const mainImage = firstImage(displayed);
   const hoverImage = images.find(img => img !== mainImage);
 
   const pixPrice = calculatePixPrice(displayed.price);
@@ -337,7 +341,7 @@ export default function ProductCard({
         {showColorThumbs && (
           <div className='mb-2.5 flex flex-wrap items-center gap-1.5'>
             {colorGroups.slice(0, 5).map(({ key, rep }) => {
-              const thumb = rep.thumbnail || rep.images?.[0];
+              const thumb = firstImage(rep);
               const active = key === activeColorKey;
               return (
                 <button

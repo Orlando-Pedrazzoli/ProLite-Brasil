@@ -20,6 +20,9 @@ export async function GET(
     const products = await Product.find({
       productFamily: family,
       isActive: true,
+      // Só variantes visíveis na loja — rascunhos não publicados (ex.:
+      // importados da tabela sem foto) apareciam como miniatura vazia/extra.
+      isPublishedOnline: true,
     })
       .select(
         'name slug price compareAtPrice images thumbnail variantType color colorCode colorCode2 size isMainVariant stock sku weight',
